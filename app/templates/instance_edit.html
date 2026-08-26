@@ -3,17 +3,20 @@
 {% block content %}
 <section class="page-header" data-animate="fade-in-up">
   <div>
-    <p class="eyebrow">实例详情</p>
+    <p class="eyebrow">实例配置</p>
     <h2>编辑 {{ instance.name }}</h2>
-    <p class="muted page-desc">{{ instance.base_url }}</p>
+    <p class="muted page-desc"><code>{{ instance.base_url }}</code></p>
   </div>
   <div class="header-actions">
-    <a href="/instances/{{ instance.id }}" class="link-button">返回实例详情</a>
+    <a href="/instances/{{ instance.id }}" class="link-button">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+      返回实例详情
+    </a>
     <a href="/instances" class="link-button">返回实例列表</a>
   </div>
 </section>
 <section class="panel panel-form" data-animate="fade-in">
-  <div class="panel-head"><h3>编辑配置</h3></div>
+  <div class="panel-head"><h3>编辑节点配置</h3></div>
   <form class="stack update-instance-form" data-update-instance-form="{{ instance.id }}">
     <div class="form-grid">
       <label class="form-field"><span>名称</span><input name="name" value="{{ instance.name }}" required /></label>
@@ -33,8 +36,11 @@
       <label class="checkbox-item"><input type="checkbox" name="enabled" {% if instance.enabled %}checked{% endif %} /><span>启用实例</span></label>
       <label class="checkbox-item"><input type="checkbox" name="reannounce_enabled" {% if instance.reannounce_enabled %}checked{% endif %} /><span>启用定时汇报</span></label>
     </div>
-    <div class="form-actions">
-      <button type="submit" class="btn-primary">保存修改</button>
+    <div class="form-actions" style="display:flex; align-items:center; gap:14px; margin-top:8px;">
+      <button type="submit" class="btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+        保存修改
+      </button>
       <span class="form-message" data-instance-message="{{ instance.id }}"></span>
     </div>
   </form>

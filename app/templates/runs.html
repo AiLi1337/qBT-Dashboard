@@ -1,23 +1,23 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block title %}执行日志 - {{ app_name }}{% endblock %}
 {% block content %}
 <section class="page-header" data-animate="fade-in-up">
   <div>
     <p class="eyebrow">执行日志</p>
     <h2>强制重新汇报运行记录</h2>
-    <div class="muted runs-meta">共 <span id="run-count">{{ total }}</span> 条记录</div>
+    <div class="muted runs-meta">共 <span id="run-count" style="font-weight:700; color:var(--ios-label);">{{ total }}</span> 条执行轨迹</div>
   </div>
-  <div class="flex-row">
+  <div class="header-actions">
     <select id="filter-instance" class="filter-select">
       <option value="">全部实例</option>
       {% for inst in instances.values() %}
       <option value="{{ inst.id }}"{% if filter_instance_id == inst.id %} selected{% endif %}>{{ inst.name }}</option>
       {% endfor %}
     </select>
-    <span class="muted runs-meta">{{ total }} 条</span>
+    <span class="step-rate">记录 <b>{{ total }}</b></span>
   </div>
 </section>
-<section class="panel panel--no-clip">
+<section class="panel panel--no-clip" data-animate="fade-in">
   <div class="table-wrap">
     <table id="runs-table">
       <thead>
@@ -29,14 +29,14 @@
           <th class="col-started">开始时间</th>
           <th class="col-finished">结束时间</th>
           <th class="col-torrents">种子数</th>
-          <th>错误</th>
+          <th>错误详情</th>
         </tr>
       </thead>
       <tbody>
         {% for run in runs %}
         <tr data-animate="fade-in-up">
           <td><span class="run-id">#{{ run.id }}</span></td>
-          <td class="instance-cell">{{ instances[run.qb_instance_id].name if run.qb_instance_id in (instances|default({})) else run.qb_instance_id }}</td>
+          <td class="instance-cell"><span style="font-weight:600;">{{ instances[run.qb_instance_id].name if run.qb_instance_id in (instances|default({})) else run.qb_instance_id }}</span></td>
           <td>
             {% if run.trigger_source == 'manual' %}
             <span class="run-source-badge-table">手动触发</span>
@@ -48,26 +48,26 @@
           </td>
           <td>
             {% if run.status == 'succeeded' %}
-            <span class="badge badge-succeeded">成功</span>
+            <span class="badge badge-succeeded"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>成功</span>
             {% elif run.status == 'failed' %}
-            <span class="badge badge-failed">失败</span>
+            <span class="badge badge-failed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>失败</span>
             {% elif run.status == 'running' %}
-            <span class="badge badge-running">运行中</span>
+            <span class="badge badge-running"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>运行中</span>
             {% else %}
             <span class="badge badge-{{ run.status }}">{{ run.status }}</span>
             {% endif %}
           </td>
           <td class="tabular-nums">{{ run.started_at|beijing_time }}</td>
           <td class="tabular-nums">{{ (run.finished_at|beijing_time) if run.finished_at else '-' }}</td>
-          <td><span class="torrent-count">{{ run.torrent_count }}</span></td>
+          <td><span class="instance-torrent-count">{{ run.torrent_count }} 种</span></td>
           <td><span class="error-cell" title="{{ run.error_message or '-' }}">{{ run.error_message or '-' }}</span></td>
         </tr>
         {% else %}
         <tr data-animate="fade-in"><td colspan="8" class="empty">
-          <div>
+          <div class="empty-table-state">
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="empty-state-icon"><circle cx="12" cy="12" r="10"/><polyline points="8 12 12 8 16 12"/><line x1="12" y1="16" x2="12" y2="8"/></svg>
             <div class="empty-title">还没有执行日志</div>
-            <div class="empty-desc">配置实例后，定时任务将自动记录执行日志</div>
+            <div class="empty-desc">配置实例后，定时任务或手动执行将自动记录日志</div>
           </div>
         </td></tr>
         {% endfor %}
@@ -78,7 +78,7 @@
   <div class="pagination">
     {% if page > 1 %}
     <a href="?page=1&page_size={{ page_size }}{% if filter_instance_id %}&instance_id={{ filter_instance_id }}{% endif %}" class="pagination-link pagination-link--nav" title="第一页">&laquo;</a>
-    <a href="?page={{ page - 1 }}&page_size={{ page_size }}{% if filter_instance_id %}&instance_id={{ filter_instance_id }}{% endif %}" class="pagination-link pagination-link--nav"><span class="pagination-link-text">‹ 上一页</span><span class="pagination-link-short">‹</span></a>
+    <a href="?page={{ page - 1 }}&page_size={{ page_size }}{% if filter_instance_id %}&instance_id={{ filter_instance_id }}{% endif %}" class="pagination-link pagination-link--nav"><span class="pagination-link-text">‹ 上一页</span></a>
     {% endif %}
 
     {%- set window = 3 -%}
@@ -100,10 +100,11 @@
     {% endif %}
 
     {% if page < total_pages %}
-    <a href="?page={{ page + 1 }}&page_size={{ page_size }}{% if filter_instance_id %}&instance_id={{ filter_instance_id }}{% endif %}" class="pagination-link pagination-link--nav"><span class="pagination-link-text">下一页 ›</span><span class="pagination-link-short">›</span></a>
+    <a href="?page={{ page + 1 }}&page_size={{ page_size }}{% if filter_instance_id %}&instance_id={{ filter_instance_id }}{% endif %}" class="pagination-link pagination-link--nav"><span class="pagination-link-text">下一页 ›</span></a>
     <a href="?page={{ total_pages }}&page_size={{ page_size }}{% if filter_instance_id %}&instance_id={{ filter_instance_id }}{% endif %}" class="pagination-link pagination-link--nav" title="最后一页">&raquo;</a>
     {% endif %}
   </div>
   {% endif %}
 </section>
+<div id="toast-container" aria-live="polite"></div>
 {% endblock %}

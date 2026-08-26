@@ -53,9 +53,9 @@
         <tbody>
         {% for item in instances %}
           <tr>
-            <td><span class="instance-name">{{ item.name }}</span></td>
+            <td><a href="/instances/{{ item.id }}" class="instance-name" style="color:var(--ios-label); font-weight:700;">{{ item.name }}</a></td>
             <td><code>{{ item.base_url|mask_url_host }}</code></td>
-            <td>{{ item.interval_minutes }} 分</td>
+            <td class="tabular-nums">{{ item.interval_minutes }} 分</td>
             <td>
               {% if item.enabled and item.last_status == 'ok' %}<span class="badge badge-ok" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>正常</span>
               {% elif item.enabled and item.last_status == 'error' %}<span class="badge badge-error" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>异常</span>

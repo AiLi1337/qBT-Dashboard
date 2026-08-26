@@ -1,4 +1,4 @@
-﻿{% extends "base.html" %}
+{% extends "base.html" %}
 {% block title %}{{ instance.name }} - 种子列表 - {{ app_name }}{% endblock %}
 
 {% block content %}
@@ -6,11 +6,17 @@
   <div>
     <p class="eyebrow">实例详情</p>
     <h2>{{ instance.name }}</h2>
-    <p class="muted page-desc">{{ instance.base_url }}</p>
+    <p class="muted page-desc"><code>{{ instance.base_url }}</code></p>
   </div>
   <div class="header-actions">
-    <a href="/instances/{{ instance.id }}/edit" class="link-button">编辑配置</a>
-    <a href="/instances/{{ instance.id }}/torrents/add" class="link-button">添加种子</a>
+    <a href="/instances/{{ instance.id }}/edit" class="link-button">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+      编辑配置
+    </a>
+    <a href="/instances/{{ instance.id }}/torrents/add" class="link-button">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      添加种子
+    </a>
     <a href="/instances" class="link-button">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
       返回实例列表
@@ -18,11 +24,17 @@
   </div>
 </section>
 
+{% if torrent_error %}
+<div class="alert alert-error" role="alert" style="margin-bottom: 18px;">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+  <span>获取种子列表失败：{{ torrent_error }}</span>
+</div>
+{% endif %}
 
-<section class="panel">
+<section class="panel" data-animate="fade-in">
   <div class="panel-head">
     <h3>种子列表</h3>
-    <span class="instance-count">{{ torrents|length }}</span>
+    <span class="instance-count">{{ torrents|length }} 个任务</span>
   </div>
 
   {% if torrents %}
@@ -51,7 +63,7 @@
             <span class="torrent-name" title="{{ torrent.name }}">{{ torrent.name }}</span>
             <span class="torrent-hash">{{ torrent.hash[:8] }}...</span>
           </td>
-          <td class="col-size">{{ torrent.size_formatted }}</td>
+          <td class="col-size tabular-nums">{{ torrent.size_formatted }}</td>
           <td class="col-progress">
             <div class="progress-cell">
               <div class="progress-bar">
@@ -60,31 +72,33 @@
               <span class="progress-text">{{ torrent.progress_pct }}%</span>
             </div>
           </td>
-          <td class="col-speed">{{ torrent.dlspeed_formatted }}</td>
-          <td class="col-speed">{{ torrent.upspeed_formatted }}</td>
+          <td class="col-speed tabular-nums" style="color: var(--ios-blue); font-weight:600;">{{ torrent.dlspeed_formatted }}</td>
+          <td class="col-speed tabular-nums" style="color: var(--ios-green); font-weight:600;">{{ torrent.upspeed_formatted }}</td>
           <td class="col-state">
             <span class="badge badge-{{ torrent.state|lower|replace(' ', '-') }}">{{ torrent.state }}</span>
           </td>
-          <td class="col-size">{{ torrent.num_seeds }}({{ torrent.num_complete }})</td>
-          <td class="col-size">{{ torrent.num_leechs }}({{ torrent.num_incomplete }})</td>
-          <td class="col-size">{{ torrent.downloaded_formatted }}</td>
-          <td class="col-size">{{ torrent.uploaded_formatted }}</td>
-          <td class="col-ratio">{{ "%.2f"|format(torrent.ratio or 0) }}</td>
+          <td class="col-size tabular-nums">{{ torrent.num_seeds }}({{ torrent.num_complete }})</td>
+          <td class="col-size tabular-nums">{{ torrent.num_leechs }}({{ torrent.num_incomplete }})</td>
+          <td class="col-size tabular-nums">{{ torrent.downloaded_formatted }}</td>
+          <td class="col-size tabular-nums">{{ torrent.uploaded_formatted }}</td>
+          <td class="col-ratio tabular-nums" style="font-weight: 700;">{{ "%.2f"|format(torrent.ratio or 0) }}</td>
           <td class="col-actions">
-            <button type="button" class="btn-icon"
-              data-action="reannounce-one"
-              data-hash="{{ torrent.hash }}"
-              data-instance="{{ instance.id }}"
-              title="强制重新汇报">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-            </button>
-            <button type="button" class="btn-icon"
-              data-action="recheck-one"
-              data-hash="{{ torrent.hash }}"
-              data-instance="{{ instance.id }}"
-              title="强制重新校验">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-            </button>
+            <div style="display:flex; gap:4px;">
+              <button type="button" class="btn-icon btn-run"
+                data-action="reannounce-one"
+                data-hash="{{ torrent.hash }}"
+                data-instance="{{ instance.id }}"
+                title="强制重新汇报">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              </button>
+              <button type="button" class="btn-icon"
+                data-action="recheck-one"
+                data-hash="{{ torrent.hash }}"
+                data-instance="{{ instance.id }}"
+                title="强制重新校验">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+              </button>
+            </div>
           </td>
         </tr>
         {% endfor %}
@@ -93,11 +107,12 @@
   </div>
   {% else %}
   <div class="empty-state">
-    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-    <p>该实例暂无种子数据</p>
+    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="empty-state-icon"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    <p class="empty-title">该实例暂无种子数据</p>
+    <p class="empty-desc">可以通过右上角的「添加种子」向该节点派发新任务</p>
   </div>
   {% endif %}
 </section>
 
-<div id="toast-container"></div>
+<div id="toast-container" aria-live="polite"></div>
 {% endblock %}
