@@ -1,4 +1,4 @@
-﻿# qBT-Dashboard
+# qBT-Dashboard
 
 > 🧩 qBittorrent 多实例集中管理面板 —— 定时强制做种 · 连接监控 · 多用户管理
 
@@ -15,6 +15,12 @@
 - **⚡ 实时执行** — 手动触发任意实例立即做种，无需等待定时任务
 - **📱 响应式界面** — 适配桌面与移动端的 Web 管理面板
 - **🐳 Docker 支持** — 一键容器化部署
+
+---
+
+## 📸 界面预览
+
+![qBT-Dashboard 主界面](docs/screenshot.png)
 
 ---
 
