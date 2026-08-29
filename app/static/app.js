@@ -391,38 +391,38 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   // ============================================================
-  //  SINGLE TORRENT ACTIONS
+  //  SINGLE TORRENT ACTIONS (delegated: survives partial refresh)
   // ============================================================
-  document.querySelectorAll('[data-action="reannounce-one"]').forEach(function (btn) {
-    btn.addEventListener('click', async function () {
-      var hash = this.getAttribute('data-hash');
-      var instanceId = this.getAttribute('data-instance');
-      this.disabled = true;
-      try {
-        await apiRequest('/api/v1/instances/' + instanceId + '/torrents/' + hash + '/reannounce', { method: 'POST' });
-        showToast('强制重新汇报成功', 'success');
-      } catch (err) {
-        showToast('操作失败: ' + err.message, 'error');
-      } finally {
-        this.disabled = false;
-      }
-    });
+  document.addEventListener('click', async function (event) {
+    var btn = event.target.closest ? event.target.closest('#torrent-list-body [data-action="reannounce-one"]') : null;
+    if (!btn) return;
+    var hash = btn.getAttribute('data-hash');
+    var instanceId = btn.getAttribute('data-instance');
+    btn.disabled = true;
+    try {
+      await apiRequest('/api/v1/instances/' + instanceId + '/torrents/' + hash + '/reannounce', { method: 'POST' });
+      showToast('强制重新汇报成功', 'success');
+    } catch (err) {
+      showToast('操作失败: ' + err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
   });
 
-  document.querySelectorAll('[data-action="recheck-one"]').forEach(function (btn) {
-    btn.addEventListener('click', async function () {
-      var hash = this.getAttribute('data-hash');
-      var instanceId = this.getAttribute('data-instance');
-      this.disabled = true;
-      try {
-        await apiRequest('/api/v1/instances/' + instanceId + '/torrents/' + hash + '/recheck', { method: 'POST' });
-        showToast('强制重新校验成功', 'success');
-      } catch (err) {
-        showToast('操作失败: ' + err.message, 'error');
-      } finally {
-        this.disabled = false;
-      }
-    });
+  document.addEventListener('click', async function (event) {
+    var btn = event.target.closest ? event.target.closest('#torrent-list-body [data-action="recheck-one"]') : null;
+    if (!btn) return;
+    var hash = btn.getAttribute('data-hash');
+    var instanceId = btn.getAttribute('data-instance');
+    btn.disabled = true;
+    try {
+      await apiRequest('/api/v1/instances/' + instanceId + '/torrents/' + hash + '/recheck', { method: 'POST' });
+      showToast('强制重新校验成功', 'success');
+    } catch (err) {
+      showToast('操作失败: ' + err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   // ============================================================
@@ -947,25 +947,46 @@ if (document.readyState === 'loading') {
 }
 
 // ============================================================
-// INSTANCE DETAIL PAGE — AUTO REFRESH + MANUAL REFRESH BUTTON
+// INSTANCE DETAIL PAGE — TORRENT LIST AUTO/PARTIAL REFRESH
 // ============================================================
 // 只在「查看种子」页面 (/instances/{id}) 生效：
-// - 进入页面后每 30 秒整页刷新一次，复用服务端渲染；对 qBittorrent
-//   实例仅产生一次 torrents/info 查询（约 2 次/分钟），不影响实例性能
+// - 每 30 秒通过 partial 端点局部刷新种子表格（仅替换列表区域，
+//   不重新加载页面；对 qBittorrent 实例每 30 秒一次 torrents/info
+//   查询，约 2 次/分钟，不影响实例性能）
+// - 手动「刷新」按钮即时触发同一次局部刷新
 // - 离开页面时 interval 随页面卸载自动销毁，其他页面不刷新
 (function () {
   var isDetailPage = /^\/instances\/\d+$/.test(window.location.pathname);
   if (!isDetailPage) return;
 
+  var instanceId = window.location.pathname.split('/')[2];
+  var listBody = document.getElementById('torrent-list-body');
+  var countEl = document.getElementById('torrent-count');
   var refreshBtn = document.getElementById('detail-refresh-btn');
+  if (!listBody || !instanceId) return;
+
+  var isLoading = false;
+
+  async function refreshTorrents() {
+    if (isLoading) return;
+    isLoading = true;
+    if (refreshBtn) showLoading(refreshBtn);
+    try {
+      var data = await apiRequest('/instances/' + instanceId + '/torrents/partial');
+      listBody.innerHTML = data.html;
+      if (countEl) countEl.textContent = data.count + ' 个任务';
+    } catch (err) {
+      showToast('刷新失败：' + err.message, 'error');
+    } finally {
+      isLoading = false;
+      if (refreshBtn) hideLoading(refreshBtn);
+    }
+  }
+
   if (refreshBtn) {
-    refreshBtn.addEventListener('click', function () {
-      window.location.reload();
-    });
+    refreshBtn.addEventListener('click', refreshTorrents);
   }
 
   var AUTO_REFRESH_INTERVAL_MS = 30000;
-  setInterval(function () {
-    window.location.reload();
-  }, AUTO_REFRESH_INTERVAL_MS);
+  setInterval(refreshTorrents, AUTO_REFRESH_INTERVAL_MS);
 })();

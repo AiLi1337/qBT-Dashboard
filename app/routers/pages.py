@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 from fastapi import APIRouter, HTTPException, Request, status
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.deps import get_container, get_current_session, template_context
 from app.services import AuthError, QBInstanceServiceError
@@ -25,6 +25,18 @@ def format_size(bytes_value: int) -> str:
     i = int(math.floor(math.log(bytes_value, 1024)))
     size = bytes_value / (1024 ** i)
     return f"{size:.1f} {units[i]}"
+
+
+def _format_torrent_rows(torrents: list[dict], instance_id: int) -> None:
+    """Add display-only fields to torrent dicts (shared by page render and partial refresh)."""
+    for t in torrents:
+        t["instance_id"] = instance_id
+        t["size_formatted"] = format_size(t.get("size", 0))
+        t["downloaded_formatted"] = format_size(t.get("downloaded", 0))
+        t["uploaded_formatted"] = format_size(t.get("uploaded", 0))
+        t["progress_pct"] = int(t.get("progress", 0) * 100)
+        t["dlspeed_formatted"] = format_size(t.get("dlspeed", 0)) + "/s"
+        t["upspeed_formatted"] = format_size(t.get("upspeed", 0)) + "/s"
 
 
 @router.get("/")
@@ -143,15 +155,9 @@ async def instance_detail(request: Request, instance_id: int):
     except QBInstanceServiceError as exc:
         torrents = []
         torrent_error = str(exc)
-    
-    for t in torrents:
-        t["size_formatted"] = format_size(t.get("size", 0))
-        t["downloaded_formatted"] = format_size(t.get("downloaded", 0))
-        t["uploaded_formatted"] = format_size(t.get("uploaded", 0))
-        t["progress_pct"] = int(t.get("progress", 0) * 100)
-        t["dlspeed_formatted"] = format_size(t.get("dlspeed", 0)) + "/s"
-        t["upspeed_formatted"] = format_size(t.get("upspeed", 0)) + "/s"
-    
+
+    _format_torrent_rows(torrents, instance_id)
+
     return container.templates.TemplateResponse(
         "instance_detail.html",
         template_context(
@@ -162,6 +168,30 @@ async def instance_detail(request: Request, instance_id: int):
             torrent_error=torrent_error if torrent_error else None,
         ),
     )
+
+
+@router.get("/instances/{instance_id}/torrents/partial")
+async def instance_torrents_partial(request: Request, instance_id: int):
+    """Render the torrent list fragment as JSON {count, html} for in-page refresh."""
+    session_context = _page_session_or_redirect(request)
+    if session_context is None:
+        return JSONResponse(status_code=status.HTTP_401_UNAUTHORIZED, content={"detail": "未登录"})
+
+    container = get_container(request)
+    try:
+        container.qb_instance_service.get_instance(instance_id)
+    except QBInstanceServiceError:
+        return JSONResponse(status_code=status.HTTP_404_NOT_FOUND, content={"detail": "实例不存在"})
+
+    try:
+        torrents = await container.qb_instance_service.get_torrents(instance_id)
+    except QBInstanceServiceError as exc:
+        return JSONResponse(status_code=status.HTTP_502_BAD_GATEWAY, content={"detail": str(exc)})
+
+    _format_torrent_rows(torrents, instance_id)
+    template = container.templates.env.get_template("_torrent_list.html")
+    html = template.render(torrents=torrents)
+    return JSONResponse(content={"count": len(torrents), "html": html})
 
 
 @router.get("/instances/{instance_id}/edit")
