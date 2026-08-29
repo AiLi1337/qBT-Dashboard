@@ -1445,6 +1445,7 @@ input::placeholder, textarea::placeholder {
   transition: all var(--fast) var(--ease);
   white-space: nowrap;
   flex-shrink: 0;
+  cursor: pointer;
 }
 .link-button:hover {
   background: var(--ios-surface-hover);

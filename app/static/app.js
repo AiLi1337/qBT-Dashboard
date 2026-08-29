@@ -945,3 +945,27 @@ if (document.readyState === 'loading') {
 } else {
   initStaggerAnimations();
 }
+
+// ============================================================
+// INSTANCE DETAIL PAGE — AUTO REFRESH + MANUAL REFRESH BUTTON
+// ============================================================
+// 只在「查看种子」页面 (/instances/{id}) 生效：
+// - 进入页面后每 30 秒整页刷新一次，复用服务端渲染；对 qBittorrent
+//   实例仅产生一次 torrents/info 查询（约 2 次/分钟），不影响实例性能
+// - 离开页面时 interval 随页面卸载自动销毁，其他页面不刷新
+(function () {
+  var isDetailPage = /^\/instances\/\d+$/.test(window.location.pathname);
+  if (!isDetailPage) return;
+
+  var refreshBtn = document.getElementById('detail-refresh-btn');
+  if (refreshBtn) {
+    refreshBtn.addEventListener('click', function () {
+      window.location.reload();
+    });
+  }
+
+  var AUTO_REFRESH_INTERVAL_MS = 30000;
+  setInterval(function () {
+    window.location.reload();
+  }, AUTO_REFRESH_INTERVAL_MS);
+})();
