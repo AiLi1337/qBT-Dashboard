@@ -1807,24 +1807,195 @@ input::placeholder, textarea::placeholder {
   to { opacity: 1; transform: scale(1); }
 }
 
+/* Body lock during mobile sidebar open */
+body.sidebar-open {
+  overflow: hidden;
+  touch-action: none;
+}
+
 /* ==========================================================================
-   RESPONSIVE DESIGN (MOBILE & TABLET)
+   RESPONSIVE DESIGN (MOBILE & TABLET ADAPTATION)
    ========================================================================== */
 @media (max-width: 768px) {
-  .sidebar-toggle { display: flex; }
-  .sidebar-overlay.active { display: block; opacity: 1; }
+  /* Safe Area Aware Sidebar Toggle Button */
+  .sidebar-toggle {
+    display: flex;
+    top: calc(14px + env(safe-area-inset-top, 0px));
+    left: calc(14px + env(safe-area-inset-left, 0px));
+    width: 44px;
+    height: 44px;
+  }
+  
+  .sidebar-overlay.active {
+    display: block;
+    opacity: 1;
+  }
+
+  /* Safe Area Aware Sliding Frosted Sidebar Drawer */
   .sidebar {
     position: fixed;
     left: 0;
     top: 0;
     bottom: 0;
+    width: min(85vw, 320px);
     transform: translateX(-100%);
-    box-shadow: var(--ios-shadow-lg);
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.5);
+    padding-top: calc(20px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    padding-left: calc(16px + env(safe-area-inset-left, 0px));
+    padding-right: 16px;
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .sidebar.sidebar--open {
     transform: translateX(0);
   }
+
+  /* Mobile Content Padding with Safe Areas */
   .content {
-    padding: 68px 16px 36px;
+    padding: calc(68px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px)) calc(36px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
+  }
+
+  /* Page Headers: Stacked & Full Width */
+  .fleet-header, .page-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .fleet-title, .page-header > div:first-child {
+    width: 100%;
+  }
+  .fleet-actions, .header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+  .step-rate {
+    flex: 1;
+    min-width: 0;
+    justify-content: center;
+    font-size: 0.8rem;
+  }
+  .filter-select {
+    flex: 2;
+    min-width: 130px;
+    max-width: 100%;
+  }
+
+  /* KPI Cards Stacking */
+  .kpi-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .kpi {
+    padding: 18px;
+  }
+
+  /* Inset Panels */
+  .panel {
+    padding: 18px 16px;
+    border-radius: 20px;
+  }
+  .panel-head {
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+  }
+  .grid-12 {
+    gap: 16px;
+  }
+
+  /* Instance Card on Mobile: Stack title and status info neatly */
+  .instance-summary {
+    padding: 14px 16px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .instance-title {
+    width: 100%;
+  }
+  .instance-summary-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .instance-body {
+    padding: 14px 16px 16px;
+  }
+  .meta-strip {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  /* Action Buttons: 44px Touch Targets */
+  .action-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .btn-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+  }
+
+  /* Mobile Form Controls: Prevent iOS Safari Auto-Zoom with font-size 16px */
+  input, textarea, select {
+    font-size: 16px;
+    padding: 12px 14px;
+    border-radius: 12px;
+  }
+  .checkbox-item {
+    min-height: 44px;
+  }
+
+  /* Mobile Tables: Smooth Touch Scrolling */
+  .table-wrap {
+    border-radius: 16px;
+    -webkit-overflow-scrolling: touch;
+  }
+  table th, table td {
+    padding: 11px 12px;
+    font-size: 0.84rem;
+  }
+
+  /* Mobile Login Card */
+  .login-card {
+    padding: 30px 22px;
+    border-radius: 24px;
+    margin: 0 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  h1 { font-size: 1.45rem; }
+  h2 { font-size: 1.25rem; }
+  
+  .content {
+    padding: calc(64px + env(safe-area-inset-top, 0px)) 12px calc(32px + env(safe-area-inset-bottom, 0px)) 12px;
+  }
+  
+  .panel {
+    padding: 16px 12px;
+    border-radius: 16px;
+  }
+
+  .instance-traffic {
+    font-size: 0.72rem;
+    padding: 3px 8px;
+  }
+
+  /* Compact Pagination on Small Phones */
+  .pagination {
+    gap: 3px;
+  }
+  .pagination-link {
+    min-width: 32px;
+    height: 32px;
+    padding: 0 8px;
+    font-size: 0.8rem;
+    border-radius: 8px;
   }
 }
