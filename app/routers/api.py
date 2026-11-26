@@ -7,7 +7,8 @@ def _is_valid_hash(h: str) -> bool:
     """Validate torrent hash is 40-char hex."""
     return bool(re.fullmatch(r"^[0-9a-fA-F]{40}$", h))
 
-from fastapi import APIRouter, HTTPException, Request, status
+
+from fastapi import APIRouter, HTTPException, Query, Request, status
 
 from app.deps import get_container, get_current_session, require_csrf
 from app.routers.auth import _check_rate_limit
@@ -15,6 +16,7 @@ from app.schemas import (
     AddTorrentRequest,
     BatchHashesRequest,
     DashboardSummary,
+    PaginatedRunsView,
     QBConnectionStatus,
     QBInstanceCreate,
     QBInstanceUpdate,
@@ -62,6 +64,41 @@ def list_instances(request: Request):
     _ = _authenticated(request)
     container = get_container(request)
     return container.qb_instance_service.list_instances()
+
+
+@router.get("/instances/{instance_id}", response_model=QBInstanceView)
+def get_instance(request: Request, instance_id: int):
+    _ = _authenticated(request)
+    container = get_container(request)
+    try:
+        return container.qb_instance_service.get_instance(instance_id)
+    except QBInstanceServiceError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.get("/runs", response_model=PaginatedRunsView)
+def list_runs(
+    request: Request,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=200),
+    instance_id: int | None = Query(default=None),
+):
+    _ = _authenticated(request)
+    container = get_container(request)
+    if instance_id is not None:
+        try:
+            container.qb_instance_service.get_instance(instance_id)
+        except QBInstanceServiceError as exc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    items, total = container.qb_instance_service.list_runs_paginated(instance_id, page, page_size)
+    total_pages = max(1, (total + page_size - 1) // page_size)
+    return PaginatedRunsView(
+        items=items,
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=total_pages,
+    )
 
 
 @router.post("/instances", response_model=QBInstanceView, status_code=status.HTTP_201_CREATED)
@@ -221,6 +258,7 @@ async def reannounce_torrent(request: Request, instance_id: int, torrent_hash: s
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return {"status": "succeeded"}
 
+
 @router.post("/instances/{instance_id}/torrents/{torrent_hash}/recheck")
 async def recheck_torrent(request: Request, instance_id: int, torrent_hash: str):
     _csrf(request)
@@ -233,6 +271,7 @@ async def recheck_torrent(request: Request, instance_id: int, torrent_hash: str)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return {"status": "succeeded"}
 
+
 @router.post("/instances/{instance_id}/torrents/reannounce-batch")
 async def reannounce_torrents_batch(request: Request, instance_id: int, payload: BatchHashesRequest):
     _csrf(request)
@@ -242,6 +281,7 @@ async def reannounce_torrents_batch(request: Request, instance_id: int, payload:
     except QBInstanceServiceError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return {"status": "succeeded", "torrent_count": count}
+
 
 @router.get("/instances/{instance_id}/transfer-info", response_model=TransferInfo)
 async def get_transfer_info(request: Request, instance_id: int):
@@ -268,6 +308,7 @@ async def add_torrent(request: Request, instance_id: int, payload: AddTorrentReq
         return {"status": result or "Ok."}
     except QBInstanceServiceError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
 
 @router.post("/instances/{instance_id}/torrents/recheck-batch")
 async def recheck_torrents_batch(request: Request, instance_id: int, payload: BatchHashesRequest):

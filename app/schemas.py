@@ -92,6 +92,14 @@ class ReannounceRunView(BaseModel):
     error_message: Optional[str]
 
 
+class PaginatedRunsView(BaseModel):
+    items: list[ReannounceRunView]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+
+
 class DashboardSummary(BaseModel):
     total_instances: int
     enabled_instances: int

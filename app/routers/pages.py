@@ -1,20 +1,73 @@
 from __future__ import annotations
 
+import json
 import math
-from fastapi import APIRouter, HTTPException, Request, status
-from fastapi.responses import JSONResponse, RedirectResponse
+from html import escape as html_escape
+from pathlib import Path
 
-from app.deps import get_container, get_current_session, template_context
+from fastapi import APIRouter, Request, status
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+
+from app.deps import get_container, get_current_session
+from app.domain import SessionContext
 from app.services import AuthError, QBInstanceServiceError
 
 router = APIRouter()
 
+SPA_INDEX_PATH = Path(__file__).resolve().parent.parent / "static" / "web" / "index.html"
 
-def _page_session_or_redirect(request: Request):
+
+def _page_session_or_redirect(request: Request) -> SessionContext | None:
     try:
         return get_current_session(request)
     except AuthError:
         return None
+
+
+def _render_spa(request: Request, session_context: SessionContext | None) -> HTMLResponse:
+    """Serve the built React SPA shell with injected CSRF meta and bootstrap JSON."""
+    if not SPA_INDEX_PATH.exists():
+        return HTMLResponse(
+            content=(
+                "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">"
+                "<title>前端未构建</title></head><body>"
+                "<h1>前端资源未构建</h1>"
+                "<p>请先在 frontend/ 目录执行 npm run build 生成 app/static/web/index.html。</p>"
+                "</body></html>"
+            ),
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            headers={"Cache-Control": "no-store"},
+        )
+
+    html = SPA_INDEX_PATH.read_text(encoding="utf-8")
+    container = get_container(request)
+    csrf_token = session_context.session.csrf_token if session_context is not None else ""
+    username = session_context.user.username if session_context is not None else None
+    bootstrap = {
+        "appName": container.settings.app_name,
+        "username": username,
+        "csrfToken": csrf_token,
+        "authenticated": session_context is not None,
+    }
+    bootstrap_json = json.dumps(bootstrap, ensure_ascii=False).replace("</", "<\\/")
+    escaped_csrf = html_escape(csrf_token, quote=True)
+    injection = (
+        f'<meta name="csrf-token" content="{escaped_csrf}">\n'
+        f"<script>window.__APP_BOOTSTRAP__ = {bootstrap_json};</script>\n"
+    )
+
+    if "</head>" in html:
+        rendered = html.replace("</head>", f"{injection}</head>", 1)
+    elif "</HEAD>" in html:
+        rendered = html.replace("</HEAD>", f"{injection}</HEAD>", 1)
+    else:
+        rendered = f"{injection}{html}"
+
+    return HTMLResponse(
+        content=rendered,
+        status_code=status.HTTP_200_OK,
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 def format_size(bytes_value: int) -> str:
@@ -28,7 +81,7 @@ def format_size(bytes_value: int) -> str:
 
 
 def _format_torrent_rows(torrents: list[dict], instance_id: int) -> None:
-    """Add display-only fields to torrent dicts (shared by page render and partial refresh)."""
+    """Add display-only fields to torrent dicts (shared by partial refresh)."""
     for t in torrents:
         t["instance_id"] = instance_id
         t["size_formatted"] = format_size(t.get("size", 0))
@@ -45,40 +98,16 @@ def dashboard(request: Request):
     session_context = _page_session_or_redirect(request)
     if session_context is None:
         return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
-
-    container = get_container(request)
-    stats = container.qb_instance_service.dashboard_stats()
-    instances = container.qb_instance_service.list_instances()
-    recent_runs = (container.qb_instance_service.list_runs() or [])[:10]
-
-    return container.templates.TemplateResponse(
-        "dashboard.html",
-        template_context(
-            request,
-            session_context,
-            stats=stats,
-            instances=instances,
-            recent_runs=recent_runs,
-        ),
-    )
+    return _render_spa(request, session_context)
 
 
 @router.get("/login")
-def login_page(request: Request, error: str = ""):
+def login_page(request: Request):
     """Login page."""
     session_context = _page_session_or_redirect(request)
     if session_context is not None:
         return RedirectResponse("/", status_code=status.HTTP_303_SEE_OTHER)
-
-    container = get_container(request)
-    return container.templates.TemplateResponse(
-        "login.html",
-        template_context(
-            request,
-            None,
-            error=error,
-        ),
-    )
+    return _render_spa(request, None)
 
 
 @router.get("/instances")
@@ -87,87 +116,32 @@ def instances_page(request: Request):
     session_context = _page_session_or_redirect(request)
     if session_context is None:
         return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
-
-    container = get_container(request)
-    instances = container.qb_instance_service.list_instances()
-
-    return container.templates.TemplateResponse(
-        "instances.html",
-        template_context(
-            request,
-            session_context,
-            instances=instances,
-        ),
-    )
-
+    return _render_spa(request, session_context)
 
 
 @router.get("/runs")
-def runs_page(request: Request, page: int = 1, page_size: int = 100, instance_id: int | None = None):
-    """Run logs page with pagination."""
+def runs_page(request: Request):
+    """Run logs page."""
     session_context = _page_session_or_redirect(request)
     if session_context is None:
         return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
-
-    container = get_container(request)
-    instances_list = container.qb_instance_service.list_instances()
-    instances = {inst.id: inst for inst in instances_list}
-
-    if instance_id is not None and instance_id not in instances:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="实例不存在")
-
-    page_size = max(10, min(page_size, 200))
-    runs, total = container.qb_instance_service.list_runs_paginated(instance_id, page, page_size)
-    total_pages = max(1, (total + page_size - 1) // page_size)
-
-    return container.templates.TemplateResponse(
-        "runs.html",
-        template_context(
-            request,
-            session_context,
-            runs=runs,
-            instances=instances,
-            page=page,
-            page_size=page_size,
-            total=total,
-            total_pages=total_pages,
-            filter_instance_id=instance_id,
-        ),
-    )
+    return _render_spa(request, session_context)
 
 
 @router.get("/instances/{instance_id}")
-async def instance_detail(request: Request, instance_id: int):
+def instance_detail(request: Request, instance_id: int):
+    """Instance detail page (torrents loaded asynchronously by SPA)."""
     session_context = _page_session_or_redirect(request)
     if session_context is None:
         return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
-    
+
     container = get_container(request)
-    
     try:
-        instance = container.qb_instance_service.get_instance(instance_id)
+        container.qb_instance_service.get_instance(instance_id)
     except QBInstanceServiceError:
         return RedirectResponse("/instances", status_code=status.HTTP_303_SEE_OTHER)
-    
-    torrent_error = None
-    try:
-        torrents = await container.qb_instance_service.get_torrents(instance_id)
-    except QBInstanceServiceError as exc:
-        torrents = []
-        torrent_error = str(exc)
 
-    _format_torrent_rows(torrents, instance_id)
-
-    return container.templates.TemplateResponse(
-        "instance_detail.html",
-        template_context(
-            request,
-            session_context,
-            instance=instance,
-            torrents=torrents,
-            torrent_error=torrent_error if torrent_error else None,
-        ),
-    )
+    return _render_spa(request, session_context)
 
 
 @router.get("/instances/{instance_id}/torrents/partial")
@@ -202,13 +176,10 @@ def instance_edit_page(request: Request, instance_id: int):
         return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
     container = get_container(request)
     try:
-        instance = container.qb_instance_service.get_instance(instance_id)
+        container.qb_instance_service.get_instance(instance_id)
     except QBInstanceServiceError:
         return RedirectResponse("/instances", status_code=status.HTTP_303_SEE_OTHER)
-    return container.templates.TemplateResponse(
-        "instance_edit.html",
-        template_context(request, session_context, instance=instance),
-    )
+    return _render_spa(request, session_context)
 
 
 @router.get("/instances/{instance_id}/torrents/add")
@@ -219,10 +190,7 @@ def instance_add_torrent_page(request: Request, instance_id: int):
         return RedirectResponse("/login", status_code=status.HTTP_303_SEE_OTHER)
     container = get_container(request)
     try:
-        instance = container.qb_instance_service.get_instance(instance_id)
+        container.qb_instance_service.get_instance(instance_id)
     except QBInstanceServiceError:
         return RedirectResponse("/instances", status_code=status.HTTP_303_SEE_OTHER)
-    return container.templates.TemplateResponse(
-        "instance_add_torrent.html",
-        template_context(request, session_context, instance=instance),
-    )
+    return _render_spa(request, session_context)
